@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Access Portal</title>
+  <!-- Default celebrant name -->
+  <meta name="celebrant" content="Mr Ali" />
+  <style>
+    :root{
+      --bg:#0f1226;--card:#171a35;--accent:#8b5cf6;--accent2:#22d3ee;--text:#e9e9f7;--muted:#a3a3c7;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:radial-gradient(1000px 600px at 20% -10%, #1b1f4a 0%, #0f1226 55%),
+                   radial-gradient(900px 500px at 120% 10%, #10233a 0%, #0f1226 60%);
+         font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+         color:var(--text); display:flex; align-items:center; justify-content:center;}
+    .app{width:min(760px, 92vw);}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+          backdrop-filter: blur(8px); border:1px solid rgba(255,255,255,.08);
+          border-radius:24px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,.35);
+    }
+    h1,h2{margin:10px 0 6px}
+    h1{font-size:28px}
+    h2{font-size:20px; color:var(--muted); font-weight:500}
+    p{color:var(--muted); line-height:1.6}
+    .row{display:flex; gap:12px; flex-wrap:wrap}
+    .btn{appearance:none; border:none; padding:12px 18px; border-radius:14px; cursor:pointer; font-weight:600;
+         background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#0b0f1a;
+         transition: transform .08s ease; box-shadow:0 6px 18px rgba(34,211,238,.25);}
+    .btn.secondary{background:#242845; color:var(--text); box-shadow:none; border:1px solid rgba(255,255,255,.08)}
+    .btn:active{transform:translateY(1px)}
+    .steps{position:relative; min-height:260px}
+    .panel{position:absolute; inset:0; opacity:0; transform:translateY(10px) scale(.98);
+           transition: all .35s cubic-bezier(.2,.7,.2,1); pointer-events:none}
+    .panel.active{opacity:1; transform:translateY(0) scale(1); pointer-events:auto}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, monospace; background:#222646; padding:2px 6px; border-radius:6px; border:1px solid rgba(255,255,255,.08)}
+    input[type="text"]{width:100%; padding:12px 14px; border-radius:12px; background:#121633; color:var(--text);
+                        border:1px solid rgba(255,255,255,.12); outline:none}
+    .progress{height:6px; background:#22264a; border-radius:999px; overflow:hidden; margin:10px 0 18px}
+    .bar{height:100%; width:0%; background:linear-gradient(90deg, var(--accent), var(--accent2)); transition:width .4s}
+
+    /* confetti canvas sits behind content on reveal */
+    #confetti{position:fixed; inset:0; pointer-events:none}
+
+    .reveal-title{font-size:44px; letter-spacing:.3px}
+    .sparkle{background: linear-gradient(90deg, #fff, #ffe08a, #fff); -webkit-background-clip:text; background-clip:text; color:transparent}
+    .hidden-msg{opacity:0; transform:translateY(14px); filter:blur(6px); transition:all .7s ease .25s}
+    .hidden-msg.show{opacity:1; transform:translateY(0); filter:blur(0)}
+
+    .hint{font-size:12px; color:#8b90bd}
+
+    /* profile image + overlays */
+    .profileWrap{display:flex; justify-content:center; margin:10px 0 14px}
+    #profilePic{width:120px;height:120px;border-radius:12px;object-fit:cover;border:3px solid rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+    .balloon-container, .petal-container {position:fixed; inset:0; pointer-events:none; z-index:25}
+    .balloon {position:absolute; bottom:-120px; width:42px; height:56px; border-radius:50% 50% 45% 45%; background:linear-gradient(180deg,#ff7ab6 0%,#ff3d5c 100%); box-shadow:0 6px 18px rgba(0,0,0,.2); transform-origin:center bottom; animation:floatUp 6s linear infinite}
+    .balloon::after{content:'';position:absolute; left:50%; transform:translateX(-50%); bottom:-8px; width:2px; height:18px; background:rgba(0,0,0,.12)}
+    @keyframes floatUp{0%{transform:translateY(0) rotate(-6deg)}100%{transform:translateY(-120vh) rotate(6deg)}}
+    .petal {position:absolute; top:-20px; width:14px; height:10px; background:radial-gradient(circle at 30% 30%, #ff6b6b, #c70039); transform-origin:center; border-radius:8px; opacity:.95; animation:petalFall 4s linear infinite}
+    @keyframes petalFall{0%{transform:translateY(-10vh) rotate(0deg); opacity:1}100%{transform:translateY(110vh) rotate(360deg); opacity:0.9}}
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div class="app">
+    <div class="card">
+      <div class="progress" aria-hidden="true"><div class="bar" id="bar"></div></div>
+      <div class="steps" id="steps">
+        <!-- STEP 0: Intro (neutral) -->
+        <section class="panel active" data-step="0">
+          <h1>Welcome 👋</h1>
+          <p>Access verify karne ke liye chhota sa flow complete karna hoga. Ready?</p>
+          <div class="row">
+            <button class="btn" data-next>Next →</button>
+            <button class="btn secondary" data-next>Skip</button>
+          </div>
+        </section>
+
+        <!-- STEP 1: Tiny prompt (doesn't reveal bday) -->
+        <section class="panel" data-step="1">
+          <h1>Quick Check</h1>
+          <p>Apna <span class="kbd">nickname</span> likhen (security ke liye). Lagbhag 1 word.</p>
+          <input id="name" type="text" maxlength="18" placeholder="e.g. Samii" />
+          <div class="row" style="margin-top:14px">
+            <button class="btn" data-next>Continue →</button>
+            <button class="btn secondary" data-next>Skip</button>
+          </div>
+          <p class="hint">(Ye sirf personalization ke liye hai)</p>
+        </section>
+
+        <!-- STEP 2: Tease -->
+        <section class="panel" data-step="2">
+          <h1>System Scan…</h1>
+          <p>Hmm 🤔 lagta hai aap kaafi smart ho Lekn me to Ullu hn  🦉😂😂. Bas thoda sa patience rakhein—surprise verify ho raha hai.</p>
+          <div class="row">
+            <button class="btn" data-next>Continue →</button>
+            <button class="btn secondary" data-next>Skip</button>
+          </div>
+        </section>
+
+        <!-- STEP 3: Almost -->
+        <section class="panel" data-step="3">
+          <h1>Almost There babe 👀</h1>
+          <p>Bas ek last step… ya phir <em>Skip</em> kar dein agar jaldi mein hain.</p>
+          <div class="row">
+            <button class="btn" data-next>Proceed →</button>
+            <button class="btn secondary" data-next>Skip</button>
+          </div>
+        </section>
+
+        <!-- STEP 4: Fake End -->
+        <section class="panel" data-step="4">
+          <h1>Oops yaaar 😅</h1>
+          <p>Shayad aap galat jagah aa gaye… yahan koi special cheez nahi hai Na koi surprise he . Lekin agar chahen to ek <strong>Last Chance</strong> try kar sakte hain.</p>
+          <div class="row">
+            <button class="btn" data-next>Last Chance →</button>
+            <button class="btn secondary" data-next>Skip</button>
+          </div>
+        </section>
+
+        <!-- STEP 5: REVEAL -->
+        <section class="panel" data-step="5">
+          <div class="profileWrap"><img id="profilePic" src="profile.jpg" alt="Profile" /></div>
+          <h1 class="reveal-title sparkle" id="revealTitle">SURPRISE!!! 🎉</h1>
+          <h2 id="wishLine">Happy Birthday 🥳</h2>
+          <p class="hidden-msg" id="line1">Mr Ali — Allah aapko sehat aur kamyabi de.</p>
+          <p class="hidden-msg" id="line2">Aaj ka din aapke liye dher sari khushiyan le aaye. 🎂</p>
+          <p class="hidden-msg" id="line3">Har naye saal mein nayi taraqqi aur mohabbat ho.</p>
+          <p class="hidden-msg" id="line4">Aap hamesha muskurate rahen aur khush rahen. 💫</p>
+          <p class="hidden-msg" id="line5">Dua hai ke aapke saare armaan poore hon.</p>
+          <p class="hidden-msg" id="line6">Once again — Happy Birthday, Mr Ali! 🥳🌹</p>
+
+          <div class="row" style="margin-top:16px">
+            <button class="btn" id="musicBtn">Play Tiny Tune ♪</button>
+            <button class="btn" id="ytBtn">Play Song (YouTube) ▶</button>
+            <button class="btn secondary" id="restart">Prank Again ↺</button>
+          </div>
+
+          <div id="balloons" class="balloon-container" aria-hidden="true"></div>
+          <div id="petals" class="petal-container" aria-hidden="true"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden YouTube player for the requested song -->
+  <div id="ytWrap" style="position:fixed; inset:auto 16px 16px 16px; background:#0b0f1acc; border:1px solid rgba(255,255,255,.15); border-radius:16px; padding:8px; display:none; z-index:20; backdrop-filter: blur(6px)">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 8px">
+      <strong>Now Playing: Tujhe Kitna Chahne Lage (Kabir Singh)</strong>
+      <button class="btn secondary" id="closeYT">Close ✕</button>
+    </div>
+    <div style="aspect-ratio:16/9; width:100%; max-width:720px; margin:8px auto">
+      <iframe id="ytFrame" width="100%" height="100%" style="width:100%; height:100%; border:0; border-radius:12px" src="https://www.youtube.com/embed/2IGDsD-dLF8?rel=0" title="Tujhe Kitna Chahne Lage (Official/Lyrical)" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <script>
+    const stepsEl = document.getElementById('steps');
+    const panels = [...document.querySelectorAll('.panel')];
+    const bar = document.getElementById('bar');
+    let step = 0;
+
+    // Progress bar update
+    function setProgress(){
+      const pct = Math.min((step/5)*100, 100);
+      bar.style.width = pct + '%';
+    }
+
+    function show(stepIdx){
+      panels.forEach(p=>p.classList.remove('active'));
+      const target = panels.find(p=>+p.dataset.step===stepIdx);
+      if(target){ target.classList.add('active'); }
+      setProgress();
+      if(stepIdx===5){ reveal(); }
+    }
+
+    stepsEl.addEventListener('click', (e)=>{
+      const btn = e.target.closest('[data-next]');
+      if(btn){
+        step = Math.min(step+1, 5);
+        show(step);
+      }
+    });
+
+    // Personalization
+    const nameInput = document.getElementById('name');
+    function getName(){
+      const url = new URL(location.href);
+      const q = (url.searchParams.get('name')||'').trim();
+      const typed = (nameInput?.value||'').trim();
+      const metaDefault = document.querySelector('meta[name="celebrant"]')?.content || 'Mr Ali';
+      return (typed||q||metaDefault||'Mr Ali');
+    }
+
+    // Minimal confetti
+    const canvas = document.getElementById('confetti');
+    const ctx2 = canvas.getContext('2d');
+    let confettiId = null; let pieces = [];
+
+    function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+    addEventListener('resize', resize); resize();
+
+    function makePiece(){
+      return {
+        x: Math.random()*canvas.width,
+        y: -20 - Math.random()*canvas.height*0.5,
+        r: 6+Math.random()*8,
+        vy: 2+Math.random()*3,
+        vx: -1+Math.random()*2,
+        rot: Math.random()*6.28,
+        vr: -0.1+Math.random()*0.2,
+        hue: Math.floor(Math.random()*360)
+      };
+    }
+
+    function startConfetti(){
+      pieces = Array.from({length: 180}, makePiece);
+      if(confettiId) cancelAnimationFrame(confettiId);
+      loop();
+    }
+
+    function stopConfetti(){
+      if(confettiId) cancelAnimationFrame(confettiId);
+      ctx2.clearRect(0,0,canvas.width,canvas.height);
+      pieces = [];
+    }
+
+    function loop(){
+      ctx2.clearRect(0,0,canvas.width,canvas.height);
+      pieces.forEach(p=>{
+        p.y += p.vy; p.x += p.vx; p.rot += p.vr;
+        if(p.y > canvas.height + 20) { p.y = -20; p.x = Math.random()*canvas.width; }
+        ctx2.save();
+        ctx2.translate(p.x, p.y);
+        ctx2.rotate(p.rot);
+        ctx2.fillStyle = `hsl(${p.hue} 90% 60%)`;
+        ctx2.fillRect(-p.r/2, -p.r/2, p.r, p.r*0.6);
+        ctx2.restore();
+      });
+      confettiId = requestAnimationFrame(loop);
+    }
+
+    // Tiny tune via WebAudio (no external file)
+    document.getElementById('musicBtn').addEventListener('click', ()=>{
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const notes = [262, 262, 294, 262, 349, 330, 0, 262, 262, 294, 262, 392, 349];
+      let t = ctx.currentTime;
+      notes.forEach((freq)=>{
+        if(freq===0){ t+=.12; return; }
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = freq; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.2, t+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t+0.35);
+        o.start(t); o.stop(t+0.36); t+=0.38;
+      });
+    });
+
+    // YouTube toggle
+    const ytBtn = document.getElementById('ytBtn');
+    const ytWrap = document.getElementById('ytWrap');
+    const closeYT = document.getElementById('closeYT');
+    ytBtn.addEventListener('click', ()=>{ ytWrap.style.display = 'block'; });
+    closeYT.addEventListener('click', ()=>{ const f = document.getElementById('ytFrame'); f.src = f.src; ytWrap.style.display = 'none'; });
+
+    // Balloons and petals functions
+    const balloonsWrap = document.getElementById('balloons');
+    const petalsWrap = document.getElementById('petals');
+    let balloonTimers = [], petalTimers = [];
+    function startBalloons(){
+      stopBalloons();
+      for(let i=0;i<14;i++){
+        const b = document.createElement('div'); b.className='balloon';
+        const left = Math.random()*80 + 5; b.style.left = left + '%';
+        const scale = 0.8 + Math.random()*0.6; b.style.transform = `scale(${scale})`;
+        const hue = Math.floor(Math.random()*360);
+        b.style.background = `linear-gradient(180deg, hsl(${hue} 90% 70%) 0%, hsl(${(hue+20)%360} 90% 50%) 100%)`;
+        const dur = 5 + Math.random()*4; b.style.animationDuration = dur + 's';
+        balloonsWrap.appendChild(b);
+        balloonTimers.push(setTimeout(()=>{ b.remove(); }, (dur+0.5)*1000));
+      }
+    }
+    function stopBalloons(){ balloonTimers.forEach(t=>clearTimeout(t)); balloonTimers=[]; while(balloonsWrap.firstChild) balloonsWrap.removeChild(balloonsWrap.firstChild); }
+
+    function startPetals(){
+      stopPetals();
+      for(let i=0;i<28;i++){
+        const p = document.createElement('div'); p.className='petal';
+        const left = Math.random()*95; p.style.left = left + '%';
+        p.style.width = (8 + Math.random()*16) + 'px';
+        p.style.height = (6 + Math.random()*12) + 'px';
+        p.style.animationDuration = (3 + Math.random()*3) + 's';
+        p.style.opacity = 0.9 - Math.random()*0.35;
+        p.style.transform = `rotate(${Math.random()*360}deg)`;
+        petalsWrap.appendChild(p);
+        petalTimers.push(setTimeout(()=>{ p.remove(); }, (3+Math.random()*3)*1000));
+      }
+    }
+    function stopPetals(){ petalTimers.forEach(t=>clearTimeout(t)); petalTimers=[]; while(petalsWrap.firstChild) petalsWrap.removeChild(petalsWrap.firstChild); }
+
+    // Modify reveal to start balloons & petals
+    function reveal(){
+      const nm = getName();
+      const wish = document.getElementById('wishLine');
+      if(nm){ wish.textContent = `Happy Birthday, ${nm}! 🥳`; }
+      setTimeout(()=>document.getElementById('line1').classList.add('show'), 200);
+      setTimeout(()=>document.getElementById('line2').classList.add('show'), 600);
+      setTimeout(()=>document.getElementById('line3').classList.add('show'), 1000);
+      setTimeout(()=>document.getElementById('line4').classList.add('show'), 1400);
+      setTimeout(()=>document.getElementById('line5').classList.add('show'), 1800);
+      setTimeout(()=>document.getElementById('line6').classList.add('show'), 2200);
+      startConfetti(); startBalloons(); startPetals();
+    }
+
+    // allow stopping animations when restarting
+    function stopAllRevealEffects(){ stopConfetti(); stopBalloons(); stopPetals(); }
+
+    // Restart
+    document.getElementById('restart').addEventListener('click', ()=>{
+      step = 0;
+      ['line1','line2','line3','line4','line5','line6'].forEach(id=>document.getElementById(id).classList.remove('show'));
+      stopAllRevealEffects();
+      show(step);
+      if(nameInput) nameInput.value = '';
+    });
+
+    // Keyboard convenience (Enter to next)
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter' && step<5){ step++; show(step); }
+    });
+
+    // Initialize next buttons
+    document.querySelectorAll('[data-next]').forEach(btn=>{
+      btn.setAttribute('aria-label','Next');
+    });
+
+    // Initial progress
+    setProgress();
+  </script>
+</body>
+</html>
+
